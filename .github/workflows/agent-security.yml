@@ -16,6 +16,7 @@ permissions:
 
 jobs:
   security-review:
+    if: github.actor == github.repository_owner
     name: Security Async PR Audit
     runs-on: ubuntu-latest
     concurrency:
@@ -35,7 +36,7 @@ jobs:
           } > /tmp/sec-ctx/input.md
       - name: Run Security Agent & Post Audit Comment
         env:
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY || secrets.DEEPSEEK }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUM: ${{ github.event.pull_request.number || inputs.pr_number }}
         run: |
