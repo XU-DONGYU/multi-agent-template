@@ -8,11 +8,12 @@ on:
   workflow_dispatch:
     inputs:
       persona:
-        description: '虚拟用户画像'
+        description: '虚拟用户画像（留空则按星期自动轮换）'
         required: false
-        default: '新手用户'
+        default: ''
         type: choice
         options:
+          - ''
           - 新手用户
           - 高并发重度用户
           - 边界探索者
@@ -31,23 +32,46 @@ jobs:
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
-      - name: Isolate USER_GUIDE.md (zero-source sandbox)
+      - name: Select persona (rotate daily if not manually specified)
+        id: persona
+        run: |
+          INPUT_P="${{ inputs.persona }}"
+          if [ -n "$INPUT_P" ]; then
+            echo "value=$INPUT_P" >> "$GITHUB_OUTPUT"
+          else
+            DOW=$(date -u +%u)
+            case "$DOW" in
+              1|4) echo "value=新手用户" >> "$GITHUB_OUTPUT" ;;
+              2|5) echo "value=高并发重度用户" >> "$GITHUB_OUTPUT" ;;
+              *)   echo "value=边界探索者" >> "$GITHUB_OUTPUT" ;;
+            esac
+          fi
+
+      - name: Isolate USER_GUIDE.md & run black-box smoke hook
         run: |
           mkdir -p /tmp/vu-sandbox
           cp docs/product/USER_GUIDE.md /tmp/vu-sandbox/USER_GUIDE.md
-          echo "=== 虚拟用户沙箱仅包含 USER_GUIDE.md，禁止访问 src/ ==="
-          ls -la /tmp/vu-sandbox
-      - name: Run Virtual User Agent
+          cp .agents/prompts/virtual-user.md /tmp/vu-sandbox/prompt.md
+          cp .agents/scripts/virtual_user_runner.py /tmp/vu-sandbox/runner.py
+          {
+            echo "=== 虚拟用户零源码沙箱就绪（禁止访问 src/） ==="
+            make build 2>&1 || true
+          } > /tmp/vu-sandbox/smoke.log
+
+      - name: Evaluate with DeepSeek & auto-file user-feedback Issue
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY || secrets.DEEPSEEK }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PERSONA: ${{ inputs.persona || '新手用户' }}
+          PERSONA: ${{ steps.persona.outputs.value }}
+          REPO: ${{ github.repository }}
         run: |
-          python3 .agents/scripts/agent_runner.py \
-            --role virtual-user \
-            --context-file /tmp/vu-sandbox/USER_GUIDE.md \
-            --out-file /tmp/vu-sandbox/feedback.md
-          if [ -s /tmp/vu-sandbox/feedback.md ]; then
-            echo "=== 虚拟用户黑盒验收报告已生成 ==="
-            head -n 30 /tmp/vu-sandbox/feedback.md
+          python3 /tmp/vu-sandbox/runner.py \
+            --prompt-file /tmp/vu-sandbox/prompt.md \
+            --guide-file /tmp/vu-sandbox/USER_GUIDE.md \
+            --smoke-log /tmp/vu-sandbox/smoke.log \
+            --persona "${PERSONA}" \
+            --repo "${REPO}" \
+            --out-file /tmp/vu-sandbox/feedback.json
+          if [ -s /tmp/vu-sandbox/feedback.json ]; then
+            cat /tmp/vu-sandbox/feedback.json
           fi
