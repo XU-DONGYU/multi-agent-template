@@ -2,11 +2,11 @@ name: Async Agent - Dev
 
 on:
   issues:
-    types: [labeled]
+    types: [opened, labeled]
   workflow_dispatch:
     inputs:
       issue_number:
-        description: '要处理的 ready-for-dev Issue 编号'
+        description: '要处理的 Issue 编号'
         required: true
         type: string
 
@@ -17,7 +17,11 @@ permissions:
 
 jobs:
   dev-implement:
-    if: github.event_name != 'issues' || github.event.label.name == 'ready-for-dev'
+    if: >-
+      github.actor == github.repository_owner &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.action == 'opened' && !contains(github.event.issue.labels.*.name, 'user-feedback')) ||
+       (github.event.action == 'labeled' && github.event.label.name == 'ready-for-dev'))
     name: Dev Async Implementation
     runs-on: ubuntu-latest
     concurrency:
@@ -46,7 +50,7 @@ jobs:
           } > /tmp/dev-ctx/input.md
       - name: Run Dev Agent
         env:
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY || secrets.DEEPSEEK }}
           ISSUE_NUM: ${{ github.event.issue.number || inputs.issue_number }}
         run: |
           if [ ! -f /tmp/dev-ctx/input.md ]; then exit 0; fi
