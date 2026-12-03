@@ -1,0 +1,17 @@
+# Multi-agent runtime logs
+.agents/logs/
+
+# Environments & secrets
+.env
+*.env
+!.env.example
+.venv/
+venv/
+
+# Python / Node / Build
+__pycache__/
+*.py[cod]
+node_modules/
+dist/
+build/
+.pytest_cache/
