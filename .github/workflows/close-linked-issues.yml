@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   close-linked-issues:
-    if: github.event.pull_request.merged == true && github.actor == github.repository_owner
+    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository
     name: Auto-Close Linked Issues
     runs-on: ubuntu-latest
     steps:
