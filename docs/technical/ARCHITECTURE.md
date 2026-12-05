@@ -16,8 +16,9 @@
 3. **主动全局演进（Proactive RFC）、战略换挡与遥测钩子**：
    - 架构师结合 `docs/product/NORTH_STAR.md` 与可选运行态遥测（`scripts/collect_telemetry.py`），仅在满足准入门槛时提出 `[RFC]`（`rfc` 标签）；无重大优化点时强制休眠输出 `NO_HIGH_IMPACT_PROPOSAL`。
    - 当连续 2 次主动扫描休眠且 `NORTH_STAR.md` 活跃阶段（`Stage B`）已全部完成或推进中时，联合 PM 生成 `[STRATEGIC-PROPOSAL]`（`rfc` + `needs-human-decision`）请维护者拍板下一阶段方向。
-4. **PR 三审门禁**：
+4. **PR 三审门禁与防 Diff 截断误报**：
    - QA 审查验收覆盖（`<!-- [QA-REVIEW] -->`），Security 审查安全漏洞（`<!-- [SEC-AUDIT] -->`），重大/跨层 PR 由架构师补充结构合规复核（`<!-- [ARCH-REVIEW] -->`）。
+   - `.github/workflows/agent-qa.yml` 先注入完整改动文件清单（`Changed Files (Complete List)`）与全量测试函数清单（`Test Functions Added/Modified in PR`），再优先展示 `Tests Diff`，防止大 PR 因 Diff 截断导致 QA 误报熔断。
 5. **四级渐进式虚拟用户（`L1~L4`）**：
    - `.github/workflows/virtual-user-loop.yml` 每日轮换 `L1~L4` 场景层级，按 `bug` / `ux_gap` / `capability_gap` 回流反馈至 PM 与北极星队列。
 
