@@ -4,9 +4,9 @@
 
 ## 6 类角色与协作流
 
-1. **Virtual User (`virtual-user.md`)**：黑盒试用 → 提交 `user-feedback` Issue；
-2. **PM (`pm.md`)**：裁决 `user-feedback`、维护 `docs/product/`、分级派单（小修绿灯直通 `ready-for-dev`；重大/跨层/Schema/公共 API 变更打 `needs-arch`）；
-3. **Chief Software Architect (`architect.md`)**：把关 `needs-arch` 需求并放行 `ready-for-dev`，全局巡检提出高价值 `[RFC]`（无重大优化则强制休眠输出 `NO_HIGH_IMPACT_PROPOSAL`），并对重大 PR 做 `<!-- [ARCH-REVIEW] -->` 结构复核；
+1. **Virtual User (`virtual-user.md`)**：按 `L1~L4` 四级渐进场景黑盒试用 → 分类提交 `user-feedback` Issue（`bug` / `ux_gap` / `capability_gap`）；
+2. **PM (`pm.md`)**：裁决 `user-feedback` 与 `capability_gap`、对照 `docs/product/NORTH_STAR.md` 推进阶段演进、分级派单（小修绿灯直通 `ready-for-dev`；重大/跨层/Schema/公共 API 变更打 `needs-arch`）；
+3. **Chief Software Architect (`architect.md`)**：结合运行态遥测与 `NORTH_STAR.md` 把关 `needs-arch`、全局巡检提 `[RFC]`（连续 2 次 `NO_HIGH_IMPACT_PROPOSAL` 且阶段饱和则发 `[STRATEGIC-PROPOSAL]` 战略换挡），并对重大 PR 做 `<!-- [ARCH-REVIEW] -->` 结构复核；
 4. **Dev (`dev.md`)**：认领 `ready-for-dev` / `rfc` Issue，在独立分支完成实现与测试；
 5. **QA Architect (`qa-architect.md`)**：PR 阶段审查 AC 覆盖与边界用例（`<!-- [QA-REVIEW] -->`）；
 6. **Security (`security.md`)**：审查 PR 漏洞/凭证/CVE（`<!-- [SEC-AUDIT] -->`），阻塞高危合并。
@@ -19,7 +19,7 @@
 ├── src/                             # 核心业务源码（开发 Agent 主责）
 ├── tests/                           # 单元 / 集成 / E2E 测试（测试架构 Agent 主责）
 ├── docs/
-│   ├── product/                     # 产品手册：PRD.md, USER_GUIDE.md, ROADMAP.md
+│   ├── product/                     # 产品手册：PRD.md, NORTH_STAR.md, USER_GUIDE.md, ROADMAP.md
 │   ├── technical/                   # 技术手册：ARCHITECTURE.md, API_SPEC.md, DEPLOYMENT.md
 │   └── reports/                     # 质量与安全报告：qa-summary.md, security-audit.md
 ├── .agents/

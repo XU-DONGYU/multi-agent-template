@@ -15,8 +15,9 @@ on:
         options:
           - ''
           - 新手用户
-          - 高并发重度用户
           - 边界探索者
+          - 高并发重度用户
+          - 高级场景实战员
 
 permissions:
   contents: read
@@ -24,7 +25,7 @@ permissions:
 
 jobs:
   virtual-user-check:
-    if: github.event_name == 'schedule' || github.actor == github.repository_owner
+    if: github.event_name == 'schedule' || github.actor == 'XU-DONGYU'
     name: Black-Box Virtual User Run
     runs-on: ubuntu-latest
     concurrency:
@@ -32,28 +33,46 @@ jobs:
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
-      - name: Select persona (rotate daily if not manually specified)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Select persona and scenario tier (rotate daily if not manually specified)
         id: persona
         run: |
           INPUT_P="${{ inputs.persona }}"
           if [ -n "$INPUT_P" ]; then
-            echo "value=$INPUT_P" >> "$GITHUB_OUTPUT"
+            P="$INPUT_P"
           else
             DOW=$(date -u +%u)
             case "$DOW" in
-              1|4) echo "value=新手用户" >> "$GITHUB_OUTPUT" ;;
-              2|5) echo "value=高并发重度用户" >> "$GITHUB_OUTPUT" ;;
-              *)   echo "value=边界探索者" >> "$GITHUB_OUTPUT" ;;
+              1|5) P="新手用户" ;;
+              2)   P="边界探索者" ;;
+              3|6) P="高并发重度用户" ;;
+              *)   P="高级场景实战员" ;;
             esac
           fi
+          case "$P" in
+            新手用户)       TIER="L1" ;;
+            边界探索者)     TIER="L2" ;;
+            高并发重度用户) TIER="L3" ;;
+            高级场景实战员) TIER="L4" ;;
+            *)              TIER="L1" ;;
+          esac
+          echo "value=${P}" >> "$GITHUB_OUTPUT"
+          echo "tier=${TIER}" >> "$GITHUB_OUTPUT"
 
       - name: Isolate USER_GUIDE.md & run black-box smoke hook
+        env:
+          PERSONA: ${{ steps.persona.outputs.value }}
+          TIER: ${{ steps.persona.outputs.tier }}
         run: |
           mkdir -p /tmp/vu-sandbox
           cp docs/product/USER_GUIDE.md /tmp/vu-sandbox/USER_GUIDE.md
           cp .agents/prompts/virtual-user.md /tmp/vu-sandbox/prompt.md
           cp .agents/scripts/virtual_user_runner.py /tmp/vu-sandbox/runner.py
           {
+            echo "=== Scenario: ${PERSONA} (${TIER}) ==="
             echo "=== 虚拟用户零源码沙箱就绪（禁止访问 src/） ==="
             make build 2>&1 || true
           } > /tmp/vu-sandbox/smoke.log
@@ -63,6 +82,7 @@ jobs:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY || secrets.DEEPSEEK }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PERSONA: ${{ steps.persona.outputs.value }}
+          TIER: ${{ steps.persona.outputs.tier }}
           REPO: ${{ github.repository }}
         run: |
           python3 /tmp/vu-sandbox/runner.py \
@@ -70,6 +90,7 @@ jobs:
             --guide-file /tmp/vu-sandbox/USER_GUIDE.md \
             --smoke-log /tmp/vu-sandbox/smoke.log \
             --persona "${PERSONA}" \
+            --scenario-tier "${TIER}" \
             --repo "${REPO}" \
             --out-file /tmp/vu-sandbox/feedback.json
           if [ -s /tmp/vu-sandbox/feedback.json ]; then
