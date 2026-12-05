@@ -19,9 +19,10 @@ jobs:
   dev-implement:
     if: >-
       github.actor == github.repository_owner &&
+      !contains(github.event.issue.labels.*.name, 'needs-arch') &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event.action == 'opened' && !contains(github.event.issue.labels.*.name, 'user-feedback')) ||
-       (github.event.action == 'labeled' && github.event.label.name == 'ready-for-dev'))
+       (github.event.action == 'labeled' && github.event.label.name == 'ready-for-dev' && !contains(github.event.issue.labels.*.name, 'user-feedback')))
     name: Dev Async Coding Agent (dsh headless)
     runs-on: ubuntu-latest
     timeout-minutes: 20

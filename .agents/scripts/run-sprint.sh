@@ -42,6 +42,6 @@ PID_QA=$!
 wait "${PID_DEV}" "${PID_QA}"
 echo "开发与测试架构 PR 已就绪，日志见 ${LOG_DIR}"
 
-# 阶段 2：安全审计针对最新打开的 PR 执行独立静态+语义审查
+# 阶段 2：安全审计与重大 PR 架构复核
 run_agent "security" "${MODEL_SEC:-gemini-2.5-pro}"
-echo "安全审计已完成，请查看 GitHub PR Review 状态。"
+echo "安全审计已完成，请查看 GitHub PR Review 状态；跨层或重大 PR 请同步运行 architect（wt-architect）执行结构复核。"
