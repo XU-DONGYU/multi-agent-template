@@ -13,10 +13,13 @@
 2. **分级派单（Fast-Path vs Arch-Gate）**：
    - 小修、文案调整、局部缺陷由 PM 经自检后直接打 `ready-for-dev` 放行 Dev；
    - 新增子系统/页面、修改数据库 Schema、变更公共 API 契约或跨层重构先打 `needs-arch`（`agent-dev.yml` 全局屏蔽 `needs-arch`），经架构师补齐技术边界与子任务后再移除 `needs-arch` 并打上 `ready-for-dev` 放行。
-3. **主动全局演进（Proactive RFC）与强制休眠**：
-   - 架构师按准入门槛（核心功能跃升 / 量化性能突破 >30% / 关键架构解耦 / 核心体验重塑）提出 `[RFC]` Issue（`rfc` 标签）；不存在满足门槛的重大优化点时严禁凑数，强制输出 `NO_HIGH_IMPACT_PROPOSAL`。
+3. **主动全局演进（Proactive RFC）、战略换挡与遥测钩子**：
+   - 架构师结合 `docs/product/NORTH_STAR.md` 与可选运行态遥测（`scripts/collect_telemetry.py`），仅在满足准入门槛时提出 `[RFC]`（`rfc` 标签）；无重大优化点时强制休眠输出 `NO_HIGH_IMPACT_PROPOSAL`。
+   - 当连续 2 次主动扫描休眠且 `NORTH_STAR.md` 活跃阶段（`Stage B`）已全部完成或推进中时，联合 PM 生成 `[STRATEGIC-PROPOSAL]`（`rfc` + `needs-human-decision`）请维护者拍板下一阶段方向。
 4. **PR 三审门禁**：
    - QA 审查验收覆盖（`<!-- [QA-REVIEW] -->`），Security 审查安全漏洞（`<!-- [SEC-AUDIT] -->`），重大/跨层 PR 由架构师补充结构合规复核（`<!-- [ARCH-REVIEW] -->`）。
+5. **四级渐进式虚拟用户（`L1~L4`）**：
+   - `.github/workflows/virtual-user-loop.yml` 每日轮换 `L1~L4` 场景层级，按 `bug` / `ux_gap` / `capability_gap` 回流反馈至 PM 与北极星队列。
 
 ## 3. 架构决策记录（ADR）
 - 重大演进（`[RFC]`）合入后，应在此补充关键设计取舍、允许的破坏性变更与迁移说明。
