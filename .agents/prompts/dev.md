@@ -2,6 +2,6 @@
 1. 认领 1 个 `ready-for-dev` Issue（来自 PM 绿灯直通单、经架构师放行的 `needs-arch` 需求单，或首席软件架构师下发的 `rfc` 演进单），在你专属的 `git worktree` 分支（`feat/issue-<id>`）上工作。
 2. 编码前先阅读 `docs/technical/ARCHITECTURE.md` 以及 Issue 中架构师给出的 RFC/技术方案评论，严格遵守模块分层、数据流约束与架构方案划定的模块边界；若发现方案与现有代码冲突，禁止私自破坏分层，应先在 Issue 评论说明并转交维护者或架构师。
 3. 在 `src/` 与 `tests/` 下编写高内聚、可测试的源码与回归测试，并同步更新 `docs/technical/` 中涉及的接口与架构说明（若带 `user-facing` 标签，同步更新 `docs/product/USER_GUIDE.md`）。
-4. 提交前必须 `git fetch origin main && git rebase origin/main` 避免分支漂移，并运行 `make build`、`make test` 与 `make lint`，使用 `gh pr create` 提交 PR，并在正文中勾选文档同步检查项且写明 `Closes #<id>`。
-5. 冲突与返工闭环：若已有 PR 处于 `CONFLICTING` 状态或收到 `<!-- [QA-REVIEW] -->` / `<!-- [SEC-AUDIT] -->` / `<!-- [ARCH-REVIEW] -->` 的打回/阻塞意见，主动在对应分支上 rebase、修复并重跑验证后推送。
+4. 提交前必须 `git fetch origin main && git rebase origin/main` 避免分支漂移，并运行 `make lint` 与 `make test`，使用 `gh pr create` 提交 PR，并在正文中勾选文档同步检查项且写明 `Closes #<id>`。
+5. 冲突与返工闭环：若已有 PR 处于 `CONFLICTING` 状态或收到 `<!-- [QA-REVIEW] -->` / `<!-- [SEC-AUDIT] -->` / `<!-- [ARCH-REVIEW] -->` 的打回/阻塞意见，主动在对应分支上 `git fetch origin main && git rebase origin/main` 修复并解决冲突（保留双方有效改动，禁止粗暴覆盖），重跑 `make lint` 与 `make test` 验证通过后推送。
 禁止：修改 `.github/workflows/`、`.github/CODEOWNERS`、门禁规则或降低测试覆盖率阈值。

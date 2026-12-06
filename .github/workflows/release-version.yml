@@ -1,0 +1,179 @@
+name: Auto SemVer Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  bump-version:
+    if: "!contains(github.event.head_commit.message, '[skip ci]') && !startsWith(github.event.head_commit.message, 'chore(release):')"
+    name: Bump SemVer & Tag Release
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-version
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Compute next SemVer, update files, tag, and release
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.sha }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+
+          git fetch --tags origin
+
+          LATEST_TAG="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)"
+          if [ -z "${LATEST_TAG}" ]; then
+            LATEST_TAG="v0.0.0"
+          fi
+          # 版本基线取「最新 tag」与「版本文件当前版本（若存在）」的较大者，
+          # 避免出现「版本文件已升版但 tag 缺失」时的版本回退。
+          FILE_VER="$(python - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          pyproject = Path("pyproject.toml")
+          if pyproject.is_file():
+              m = re.search(r'(?m)^version\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"', pyproject.read_text(encoding="utf-8"))
+              if m:
+                  print(m.group(1))
+                  raise SystemExit(0)
+
+          pkg_json = Path("package.json")
+          if pkg_json.is_file():
+              try:
+                  ver = str(json.loads(pkg_json.read_text(encoding="utf-8")).get("version", ""))
+                  if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", ver):
+                      print(ver)
+                      raise SystemExit(0)
+              except Exception:
+                  pass
+
+          print("0.0.0")
+          PY
+          )"
+          CURRENT_VER="$(printf '%s\n%s\n' "${LATEST_TAG#v}" "${FILE_VER}" | sort -V | tail -n 1)"
+          echo "Base version: tag=${LATEST_TAG} file=v${FILE_VER} -> v${CURRENT_VER}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "${CURRENT_VER}"
+
+          PR_JSON="$(gh pr list --state merged --search "${HEAD_SHA}" --json number,title,labels --limit 1 || echo '[]')"
+
+          NEXT_VER="$(python - <<'PY' "${MAJOR}" "${MINOR}" "${PATCH}" "${HEAD_MSG}" "${PR_JSON}"
+          import json
+          import re
+          import sys
+
+          major, minor, patch = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
+          head_msg = sys.argv[4] or ""
+          try:
+              prs = json.loads(sys.argv[5] or "[]")
+          except Exception:
+              prs = []
+
+          pr_title = prs[0].get("title", "") if prs else ""
+          pr_labels = {lbl.get("name", "").lower() for lbl in (prs[0].get("labels", []) if prs else [])}
+          combined = f"{pr_title}\n{head_msg}"
+
+          is_major = (
+              "major" in pr_labels
+              or "breaking" in pr_labels
+              or "BREAKING CHANGE" in combined
+              or bool(re.search(r"^[a-z]+(\([^)]+\))?!:", combined, re.MULTILINE))
+          )
+          is_minor = (
+              "minor" in pr_labels
+              or "enhancement" in pr_labels
+              or bool(re.search(r"^feat(\([^)]+\))?:", combined, re.MULTILINE))
+          )
+
+          if is_major:
+              major, minor, patch = major + 1, 0, 0
+          elif is_minor:
+              minor, patch = minor + 1, 0
+          else:
+              patch += 1
+
+          print(f"{major}.{minor}.{patch}")
+          PY
+          )"
+
+          NEW_TAG="v${NEXT_VER}"
+          echo "Bumping version: v${CURRENT_VER} -> ${NEW_TAG}"
+          if git rev-parse -q --verify "refs/tags/${NEW_TAG}" >/dev/null; then
+            echo "::error::目标 tag ${NEW_TAG} 已存在，拒绝重复发版。"
+            exit 1
+          fi
+
+          python - <<'PY' "${NEXT_VER}"
+          import json
+          import re
+          import sys
+          from pathlib import Path
+
+          ver = sys.argv[1]
+
+          pyproject = Path("pyproject.toml")
+          if pyproject.is_file():
+              text = pyproject.read_text(encoding="utf-8")
+              updated = re.sub(r'(?m)^version\s*=\s*"[^"]+"', f'version = "{ver}"', text, count=1)
+              if updated != text:
+                  pyproject.write_text(updated, encoding="utf-8")
+
+          for init_py in sorted(Path("src").glob("*/__init__.py")) if Path("src").is_dir() else []:
+              init_text = init_py.read_text(encoding="utf-8")
+              if re.search(r'(?m)^__version__\s*=\s*"[^"]+"', init_text):
+                  updated = re.sub(r'(?m)^__version__\s*=\s*"[^"]+"', f'__version__ = "{ver}"', init_text, count=1)
+                  if updated != init_text:
+                      init_py.write_text(updated, encoding="utf-8")
+
+          pkg_json = Path("package.json")
+          if pkg_json.is_file():
+              try:
+                  raw = pkg_json.read_text(encoding="utf-8")
+                  data = json.loads(raw)
+                  if "version" in data:
+                      data["version"] = ver
+                      pkg_json.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+              except Exception:
+                  pass
+          PY
+
+          git config user.name "release-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): bump version to ${NEW_TAG} [skip ci]"
+          fi
+          git tag -a "${NEW_TAG}" -m "Release ${NEW_TAG}"
+
+          # bump commit 与 tag 原子推送（带重试），避免「文件已升版但 tag 缺失」的半成品状态。
+          pushed=0
+          for attempt in 1 2 3; do
+            if git push --atomic origin HEAD:main "refs/tags/${NEW_TAG}"; then
+              pushed=1
+              break
+            fi
+            echo "[WARN] 第 ${attempt} 次原子推送失败，5 秒后重试…"
+            sleep 5
+          done
+          if [ "${pushed}" -ne 1 ]; then
+            echo "::error::bump commit 与 ${NEW_TAG} 原子推送失败，main 与 tag 均未改动。"
+            exit 1
+          fi
+          gh release create "${NEW_TAG}" --title "${NEW_TAG}" --generate-notes || true
