@@ -25,7 +25,7 @@ permissions:
 
 jobs:
   virtual-user-check:
-    if: github.event_name == 'schedule' || github.actor == 'XU-DONGYU'
+    if: github.event_name == 'schedule' || github.actor == github.repository_owner
     name: Black-Box Virtual User Run
     runs-on: ubuntu-latest
     concurrency:

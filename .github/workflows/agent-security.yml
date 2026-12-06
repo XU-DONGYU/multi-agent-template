@@ -62,9 +62,17 @@ jobs:
             --context-file /tmp/sec-ctx/input.md \
             --out-file /tmp/sec-ctx/audit.md
           if [ -s /tmp/sec-ctx/audit.md ]; then
+            if grep -qE 'DSML｜|<invoke name=' /tmp/sec-ctx/audit.md; then
+              echo "::warning::Security 输出包含伪造工具调用标记，已拦截，不写入 PR 评论。"
+              exit 0
+            fi
             {
               echo "<!-- [SEC-AUDIT] -->"
               cat /tmp/sec-ctx/audit.md
             } > /tmp/sec-ctx/comment.md
             gh pr comment "${PR_NUM}" --body-file /tmp/sec-ctx/comment.md
+            if grep -qiE 'Risk.*(Critical|High)|风险评级.*(Critical|High)|阻塞' /tmp/sec-ctx/audit.md; then
+              echo "[SEC -> DEV] 检测到高危/阻塞审计结论，触发 agent-dev-rework.yml 自动返工 PR #${PR_NUM}..."
+              gh workflow run agent-dev-rework.yml -f pr_number="${PR_NUM}" || true
+            fi
           fi
